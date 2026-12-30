@@ -305,10 +305,12 @@ with tab_seeding:
             st.caption("Bạn có thể bấm trực tiếp vào từng ô trong bảng dưới đây để sửa câu chữ, tên thành viên hoặc ghi chú.")
 
             script_df = pd.DataFrame(st.session_state["script_rows"])
-            # Ensure expected columns exist
-            for col in ["post_index", "post_content", "member_name", "comment_content", "comment_status", "question", "answer", "note"]:
+            # Ensure expected columns exist and keep only the clean 6 UI columns
+            expected_cols = ["post_index", "post_content", "member_name", "comment_content", "comment_status", "note"]
+            for col in expected_cols:
                 if col not in script_df.columns:
                     script_df[col] = "Chưa cmt" if col == "comment_status" else ""
+            script_df = script_df[expected_cols]
             script_df["comment_status"] = script_df["comment_status"].replace("", "Chưa cmt").fillna("Chưa cmt")
 
             edited_script_df = st.data_editor(
@@ -327,8 +329,6 @@ with tab_seeding:
                         default="Chưa cmt",
                         width="small",
                     ),
-                    "question": st.column_config.TextColumn("Câu hỏi", width="medium"),
-                    "answer": st.column_config.TextColumn("Câu trả lời", width="medium"),
                     "note": st.column_config.TextColumn("Ghi chú", width="medium"),
                 },
             )

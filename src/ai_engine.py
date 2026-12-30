@@ -235,10 +235,8 @@ YÊU CẦU QUAN TRỌNG:
   + `post_index`: số thứ tự bài (1, 2, ...)
   + `post_content`: nội dung bài đăng (ghi đầy đủ ở dòng đầu tiên của bài đó hoặc lặp lại ngắn gọn nếu cần, nhưng tốt nhất chỉ ghi đầy đủ ở dòng đầu tiên của mỗi bài, các dòng bình luận sau để trống `""` hoặc ghi `[Bài X]` để bảng Excel sạch sẽ — hãy ghi đầy đủ ở dòng 1 của bài (người đăng bài), các dòng bình luận tiếp theo của bài đó để `""`)
   + `member_name`: tên thành viên (chọn từ danh sách thành viên)
-  + `comment_content`: nội dung bình luận của thành viên đó (nếu là dòng đăng bài chính thì ghi "[Đăng bài]" hoặc lời dẫn ngắn nếu có, còn nếu bình luận thì ghi bình luận tự nhiên)
+  + `comment_content`: nội dung bình luận / đặt câu hỏi / trả lời của thành viên đó (nếu là dòng đăng bài chính thì ghi "[Đăng bài]" hoặc lời dẫn ngắn nếu có, còn nếu bình luận/hỏi/đáp thì ghi tự nhiên)
   + `comment_status`: mặc định ghi `"Chưa cmt"`
-  + `question`: câu hỏi thành viên đặt ra (nếu có, không có thì để `""`)
-  + `answer`: câu trả lời phản hồi (nếu có, không có thì để `""`)
   + `note`: ghi chú vai trò/mục đích lượt này (vd: "Chủ thớt đăng bài", "Hỏi về mùi vị", "Chủ thớt rep giải đáp")
 
 Trả về JSON dạng:
@@ -250,8 +248,6 @@ Trả về JSON dạng:
       "member_name": "...",
       "comment_content": "...",
       "comment_status": "Chưa cmt",
-      "question": "...",
-      "answer": "...",
       "note": "..."
     }}
   ]
@@ -308,8 +304,7 @@ Trả về JSON dạng:
     "post_content": "...",
     "member_name": "...",
     "comment_content": "...",
-    "question": "...",
-    "answer": "...",
+    "comment_status": "{rows[target_index].get("comment_status", "Chưa cmt")}",
     "note": "..."
   }}
 }}"""
