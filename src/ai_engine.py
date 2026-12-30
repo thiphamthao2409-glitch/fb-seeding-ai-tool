@@ -77,7 +77,7 @@ def _call_llm(
             "Hãy vào https://aistudio.google.com/apikey để tạo và dán mã key thật (bắt đầu bằng 'AIza...')."
         )
     client = genai.Client(api_key=key)
-    model = model_name or "gemini-2.5-flash"
+    model = model_name or "gemini-3.5-flash-lite"
     resp = client.models.generate_content(
         model=model,
         contents=prompt,
