@@ -32,9 +32,10 @@ from src.db import (
 from src.excel_importer import import_excel_file
 from src.exporter import (
     EXPORT_COLUMNS,
+    build_export_rows,
     export_to_csv_bytes,
     export_to_xlsx,
-    upload_to_google_drive_as_sheet,
+    push_to_google_sheets_webhook,
 )
 
 load_dotenv()
@@ -93,6 +94,19 @@ with st.sidebar:
         st.success("Đã sẵn sàng API Key", icon="🔑")
     else:
         st.warning("Chưa nhập API Key — hãy nhập để dùng các tính năng AI.")
+
+    gsheet_webhook_default = os.getenv("GSHEET_WEBHOOK_URL", "")
+    if not gsheet_webhook_default:
+        try:
+            gsheet_webhook_default = st.secrets.get("GSHEET_WEBHOOK_URL", "")
+        except Exception:
+            gsheet_webhook_default = ""
+    gsheet_webhook = st.text_input(
+        "Link Google Sheets Web App (tùy chọn)",
+        value=gsheet_webhook_default,
+        placeholder="https://script.google.com/macros/s/.../exec",
+        help="Dán link Apps Script để bấm 1 nút xuất thẳng vào Google Sheets của bạn.",
+    )
 
     st.divider()
     products_all = list_products()
@@ -434,33 +448,106 @@ with tab_seeding:
             )
             st.session_state["is_approved"] = approved
 
-            gs_col1, gs_col2 = st.columns(2)
+            gs_col1, gs_col2, gs_col3 = st.columns(3)
             with gs_col1:
-                st.download_button(
-                    "⬇️ Tải file nhập vào Google Sheets (.csv)",
-                    data=export_to_csv_bytes(selected_product["name"], topic, goal, current_rows),
-                    file_name=f"seeding_{selected_product['name'][:25]}.csv",
-                    mime="text/csv",
+                if st.button(
+                    "🚀 Xuất thẳng sang Google Sheets",
                     disabled=not approved,
                     type="primary",
                     use_container_width=True,
-                )
+                ):
+                    if not gsheet_webhook.strip():
+                        st.warning("Bạn chưa dán Link Google Sheets Web App ở thanh bên trái (xem hướng dẫn cài đặt 1 phút ngay bên dưới).")
+                    else:
+                        with st.spinner("Đang đẩy dữ liệu sang Google Sheets..."):
+                            ok, msg = push_to_google_sheets_webhook(
+                                gsheet_webhook,
+                                selected_product["name"],
+                                topic,
+                                goal,
+                                current_rows,
+                            )
+                            if ok:
+                                st.success(msg)
+                            else:
+                                st.error(msg)
+
             with gs_col2:
+                xlsx_bytes = b""
+                if approved:
+                    xlsx_path = export_to_xlsx(selected_product["name"], topic, goal, current_rows)
+                    xlsx_bytes = xlsx_path.read_bytes()
+                st.download_button(
+                    "⬇️ Tải file Excel đẹp (.xlsx)",
+                    data=xlsx_bytes,
+                    file_name=f"seeding_{selected_product['name'][:25]}.xlsx",
+                    mime="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+                    disabled=not approved,
+                    use_container_width=True,
+                )
+
+            with gs_col3:
                 show_copy = st.button(
-                    "📋 Lấy dữ liệu dán thẳng vào Google Sheets",
+                    "📋 Copy dán vào Google Sheets",
                     disabled=not approved,
                     use_container_width=True,
                 )
 
             if approved and show_copy:
-                from src.exporter import build_export_rows
-
                 tsv_lines = ["\t".join(EXPORT_COLUMNS)]
-                for r in build_export_rows(selected_product["name"], topic, goal, current_rows):
+                for r in build_export_rows(current_rows):
                     tsv_lines.append("\t".join(str(x).replace("\n", " ").replace("\t", " ") for x in r))
                 tsv_text = "\n".join(tsv_lines)
-                st.info("Bấm biểu tượng **Copy** ở góc trên bên phải khung dưới đây, rồi mở [Google Sheets mới](https://sheets.new) và nhấn **Ctrl+V** (hoặc Cmd+V) để dán tự động vào từng cột:")
+                st.info("Bấm biểu tượng **Copy** ở góc trên bên phải khung dưới, mở [Google Sheets mới](https://sheets.new) rồi nhấn **Ctrl+V**:")
                 st.code(tsv_text, language=None)
+
+            with st.expander("📖 Hướng dẫn cài nút 'Xuất thẳng sang Google Sheets' (chỉ làm 1 lần, mất 1 phút)"):
+                st.markdown(
+                    """
+1. Mở file Google Sheets của bạn → chọn **Tiện ích mở rộng (Extensions)** → **Apps Script**.
+2. Xóa hết chữ cũ và dán đoạn code dưới đây vào → bấm **Lưu (Ctrl+S)**:
+                    """
+                )
+                st.code(
+                    """function doPost(e) {
+  var data = JSON.parse(e.postData.contents);
+  var ss = SpreadsheetApp.getActiveSpreadsheet();
+  var sheetName = (data.product_name || "Seeding").substring(0, 30) + "_" + Utilities.formatDate(new Date(), "GMT+7", "ddMM_HHmm");
+  var sheet = ss.insertSheet(sheetName);
+
+  // Tieu de & thong tin
+  sheet.getRange("A1").setValue("KỊCH BẢN SEEDING: " + data.product_name).setFontWeight("bold").setFontSize(12).setFontColor("#1F4E78");
+  sheet.getRange("A2").setValue("Chủ đề: " + data.topic + " | Mục tiêu: " + data.goal).setFontStyle("italic");
+
+  // Header bang
+  var headerRange = sheet.getRange(3, 1, 1, data.headers.length);
+  headerRange.setValues([data.headers]).setBackground("#1F4E78").setFontColor("#FFFFFF").setFontWeight("bold").setHorizontalAlignment("center");
+
+  // Du lieu
+  if (data.rows && data.rows.length > 0) {
+    var bodyRange = sheet.getRange(4, 1, data.rows.length, data.headers.length);
+    bodyRange.setValues(data.rows).setVerticalAlignment("top").setWrap(true);
+    bodyRange.setBorder(true, true, true, true, true, true, "#D0D7DE", SpreadsheetApp.BorderStyle.SOLID);
+    for (var i = 0; i < data.rows.length; i++) {
+      var stCell = sheet.getRange(4 + i, 5);
+      var val = String(data.rows[i][4] || "").toLowerCase();
+      stCell.setHorizontalAlignment("center").setBackground(val.indexOf("đã") >= 0 ? "#D1E7DD" : "#FFF3CD");
+    }
+  }
+  sheet.setColumnWidth(1, 70); sheet.setColumnWidth(2, 340); sheet.setColumnWidth(3, 140);
+  sheet.setColumnWidth(4, 360); sheet.setColumnWidth(5, 120);
+  sheet.setFrozenRows(3);
+  return ContentService.createTextOutput("OK").setMimeType(ContentService.MimeType.TEXT);
+}""",
+                    language="javascript",
+                )
+                st.markdown(
+                    """
+3. Bấm **Triển khai (Deploy)** → **Tùy chọn triển khai mới (New deployment)** → chọn loại **Ứng dụng web (Web app)**.
+4. Ở mục **Ai có quyền truy cập (Who has access)** chọn **Bất kỳ ai (Anyone)** → bấm **Triển khai**.
+5. Copy đường link `https://script.google.com/macros/s/.../exec` dán vào ô **Link Google Sheets Web App** ở thanh bên trái (hoặc lưu vào mục **Secrets** của Streamlit với tên `GSHEET_WEBHOOK_URL = "..."`).
+                    """
+                )
 
 
 # ==============================================================================
