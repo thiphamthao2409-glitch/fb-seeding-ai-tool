@@ -43,9 +43,14 @@ def _call_llm(
     if provider == "openai":
         from openai import OpenAI
 
-        key = api_key or os.getenv("OPENAI_API_KEY", "")
+        key = (api_key or os.getenv("OPENAI_API_KEY", "")).strip()
         if not key:
             raise ValueError("Chưa cấu hình OPENAI_API_KEY. Vui lòng nhập API Key trong phần Cài đặt hoặc file .env.")
+        if not key.isascii() or " " in key:
+            raise ValueError(
+                "OPENAI_API_KEY không hợp lệ (đang chứa ký tự tiếng Việt hoặc khoảng trắng). "
+                "Vui lòng dán mã key thật (bắt đầu bằng 'sk-...')."
+            )
         client = OpenAI(api_key=key)
         model = model_name or "gpt-4o-mini"
         resp = client.chat.completions.create(
@@ -63,9 +68,14 @@ def _call_llm(
     from google import genai
     from google.genai import types
 
-    key = api_key or os.getenv("GEMINI_API_KEY", "")
+    key = (api_key or os.getenv("GEMINI_API_KEY", "")).strip()
     if not key:
         raise ValueError("Chưa cấu hình GEMINI_API_KEY. Vui lòng nhập API Key trong phần Cài đặt hoặc file .env.")
+    if not key.isascii() or " " in key:
+        raise ValueError(
+            "GEMINI_API_KEY không hợp lệ (đang chứa chữ tiếng Việt hoặc khoảng trắng, ví dụ dán nhầm chữ mẫu). "
+            "Hãy vào https://aistudio.google.com/apikey để tạo và dán mã key thật (bắt đầu bằng 'AIza...')."
+        )
     client = genai.Client(api_key=key)
     model = model_name or "gemini-2.5-flash"
     resp = client.models.generate_content(
