@@ -426,68 +426,41 @@ with tab_seeding:
                             f"  *Gợi ý sửa:* {iss.get('suggestion')}"
                         )
 
-            # ---- Step 9: Approve, Save & Export ----
-            st.subheader("9. Duyệt, Lưu & Xuất file Excel / Google Sheets")
+            # ---- Step 9: Export to Google Sheets ----
+            st.subheader("9. Xuất sang Google Sheets")
             approved = st.checkbox(
-                "✅ Tôi đã kiểm tra và duyệt toàn bộ nội dung trên (bắt buộc trước khi xuất file)",
+                "✅ Tôi đã kiểm tra và duyệt nội dung trên (bắt buộc trước khi xuất)",
                 value=st.session_state["is_approved"],
             )
             st.session_state["is_approved"] = approved
 
-            act_col1, act_col2, act_col3, act_col4 = st.columns(4)
-            with act_col1:
-                if st.button("💾 Lưu kịch bản vào kho", use_container_width=True):
-                    cid = save_campaign(
-                        {
-                            "product_id": selected_product["id"],
-                            "product_name": selected_product["name"],
-                            "goal": goal,
-                            "topic": topic,
-                            "plan": st.session_state["plan"],
-                            "members": members_list,
-                            "script": current_rows,
-                            "compliance": st.session_state["compliance_result"] or {},
-                            "status": "approved" if approved else "draft",
-                        },
-                        campaign_id=st.session_state.get("active_campaign_id"),
-                    )
-                    st.session_state["active_campaign_id"] = cid
-                    st.success(f"Đã lưu kịch bản #{cid}!")
+            gs_col1, gs_col2 = st.columns(2)
+            with gs_col1:
+                st.download_button(
+                    "⬇️ Tải file nhập vào Google Sheets (.csv)",
+                    data=export_to_csv_bytes(selected_product["name"], topic, goal, current_rows),
+                    file_name=f"seeding_{selected_product['name'][:25]}.csv",
+                    mime="text/csv",
+                    disabled=not approved,
+                    type="primary",
+                    use_container_width=True,
+                )
+            with gs_col2:
+                show_copy = st.button(
+                    "📋 Lấy dữ liệu dán thẳng vào Google Sheets",
+                    disabled=not approved,
+                    use_container_width=True,
+                )
 
-            with act_col2:
-                if st.button("📊 Tạo file Excel (.xlsx)", disabled=not approved, type="primary", use_container_width=True):
-                    xlsx_path = export_to_xlsx(selected_product["name"], topic, goal, current_rows)
-                    st.session_state["last_xlsx_path"] = str(xlsx_path)
-                    st.success(f"Đã tạo: {xlsx_path.name}")
+            if approved and show_copy:
+                from src.exporter import build_export_rows
 
-            with act_col3:
-                if approved and st.session_state.get("last_xlsx_path") and Path(st.session_state["last_xlsx_path"]).exists():
-                    with open(st.session_state["last_xlsx_path"], "rb") as f:
-                        st.download_button(
-                            "⬇️ Tải file .xlsx về máy",
-                            data=f.read(),
-                            file_name=Path(st.session_state["last_xlsx_path"]).name,
-                            mime="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
-                            use_container_width=True,
-                        )
-                else:
-                    st.download_button(
-                        "⬇️ Tải CSV (mở Google Sheets)",
-                        data=export_to_csv_bytes(selected_product["name"], topic, goal, current_rows),
-                        file_name="seeding_google_sheets.csv",
-                        mime="text/csv",
-                        disabled=not approved,
-                        use_container_width=True,
-                    )
-
-            with act_col4:
-                if st.button("☁️ Đẩy lên Google Drive", disabled=not approved, use_container_width=True):
-                    xlsx_path = export_to_xlsx(selected_product["name"], topic, goal, current_rows)
-                    ok, msg = upload_to_google_drive_as_sheet(xlsx_path)
-                    if ok:
-                        st.success(msg)
-                    else:
-                        st.warning(msg)
+                tsv_lines = ["\t".join(EXPORT_COLUMNS)]
+                for r in build_export_rows(selected_product["name"], topic, goal, current_rows):
+                    tsv_lines.append("\t".join(str(x).replace("\n", " ").replace("\t", " ") for x in r))
+                tsv_text = "\n".join(tsv_lines)
+                st.info("Bấm biểu tượng **Copy** ở góc trên bên phải khung dưới đây, rồi mở [Google Sheets mới](https://sheets.new) và nhấn **Ctrl+V** (hoặc Cmd+V) để dán tự động vào từng cột:")
+                st.code(tsv_text, language=None)
 
 
 # ==============================================================================
