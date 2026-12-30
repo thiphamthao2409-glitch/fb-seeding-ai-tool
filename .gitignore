@@ -1,0 +1,8 @@
+.env
+__pycache__/
+*.pyc
+data/seeding.db
+data/images/*
+!data/images/.gitkeep
+exports/*.xlsx
+.venv/
