@@ -18,6 +18,7 @@ EXPORT_COLUMNS = [
     "Bài đăng",
     "Tên thành viên",
     "Nội dung bình luận",
+    "Trạng thái cmt",
     "Câu hỏi",
     "Câu trả lời",
     "Ghi chú",
@@ -30,7 +31,7 @@ def build_export_rows(
     goal: str,
     script_rows: List[Dict[str, Any]],
 ) -> List[List[str]]:
-    """Convert script_rows into flat 9-column rows (one interaction per row)."""
+    """Convert script_rows into flat 10-column rows (one interaction per row)."""
     rows: List[List[str]] = []
     for r in script_rows:
         rows.append(
@@ -41,6 +42,7 @@ def build_export_rows(
                 str(r.get("post_content", "") or ""),
                 str(r.get("member_name", "") or ""),
                 str(r.get("comment_content", "") or ""),
+                str(r.get("comment_status", "Chưa cmt") or "Chưa cmt"),
                 str(r.get("question", "") or ""),
                 str(r.get("answer", "") or ""),
                 str(r.get("note", "") or ""),
@@ -101,7 +103,7 @@ def export_to_xlsx(
                 cell.fill = alt_fill
 
     # Column widths
-    col_widths = [24, 26, 24, 42, 18, 38, 30, 34, 24]
+    col_widths = [24, 26, 24, 42, 18, 38, 16, 30, 34, 24]
     for col_idx, width in enumerate(col_widths, start=1):
         ws.column_dimensions[get_column_letter(col_idx)].width = width
 

@@ -306,9 +306,10 @@ with tab_seeding:
 
             script_df = pd.DataFrame(st.session_state["script_rows"])
             # Ensure expected columns exist
-            for col in ["post_index", "post_content", "member_name", "comment_content", "question", "answer", "note"]:
+            for col in ["post_index", "post_content", "member_name", "comment_content", "comment_status", "question", "answer", "note"]:
                 if col not in script_df.columns:
-                    script_df[col] = ""
+                    script_df[col] = "Chưa cmt" if col == "comment_status" else ""
+            script_df["comment_status"] = script_df["comment_status"].replace("", "Chưa cmt").fillna("Chưa cmt")
 
             edited_script_df = st.data_editor(
                 script_df,
@@ -320,6 +321,12 @@ with tab_seeding:
                     "post_content": st.column_config.TextColumn("Bài đăng", width="large"),
                     "member_name": st.column_config.TextColumn("Tên thành viên", width="small"),
                     "comment_content": st.column_config.TextColumn("Nội dung bình luận", width="large"),
+                    "comment_status": st.column_config.SelectboxColumn(
+                        "Trạng thái cmt",
+                        options=["Chưa cmt", "Đã cmt", "Đã đăng bài"],
+                        default="Chưa cmt",
+                        width="small",
+                    ),
                     "question": st.column_config.TextColumn("Câu hỏi", width="medium"),
                     "answer": st.column_config.TextColumn("Câu trả lời", width="medium"),
                     "note": st.column_config.TextColumn("Ghi chú", width="medium"),
