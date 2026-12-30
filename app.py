@@ -448,27 +448,43 @@ with tab_seeding:
             )
             st.session_state["is_approved"] = approved
 
-            if st.button(
-                "🚀 Xuất thẳng sang Google Sheets",
-                disabled=not approved,
-                type="primary",
-                use_container_width=True,
-            ):
-                if not gsheet_webhook.strip():
-                    st.warning("Bạn chưa dán Link Google Sheets Web App ở thanh bên trái (hoặc lưu vào Secrets với tên `GSHEET_WEBHOOK_URL`).")
-                else:
-                    with st.spinner("Đang đẩy dữ liệu sang Google Sheets..."):
-                        ok, msg = push_to_google_sheets_webhook(
-                            gsheet_webhook,
-                            selected_product["name"],
-                            topic,
-                            goal,
-                            current_rows,
-                        )
-                        if ok:
-                            st.success(msg)
-                        else:
-                            st.error(msg)
+            gs_col1, gs_col2 = st.columns(2)
+            with gs_col1:
+                if st.button(
+                    "🚀 Xuất thẳng sang Google Sheets",
+                    disabled=not approved,
+                    type="primary",
+                    use_container_width=True,
+                ):
+                    if not gsheet_webhook.strip():
+                        st.warning("Chưa có Link Google Sheets Web App ở thanh bên trái. Bạn có thể dùng nút tải file bên cạnh hoặc xem hướng dẫn 1 phút bên dưới.")
+                    else:
+                        with st.spinner("Đang đẩy dữ liệu sang Google Sheets..."):
+                            ok, msg = push_to_google_sheets_webhook(
+                                gsheet_webhook,
+                                selected_product["name"],
+                                topic,
+                                goal,
+                                current_rows,
+                            )
+                            if ok:
+                                st.success(msg)
+                            else:
+                                st.error(msg)
+
+            with gs_col2:
+                xlsx_bytes = b""
+                if approved:
+                    xlsx_path = export_to_xlsx(selected_product["name"], topic, goal, current_rows)
+                    xlsx_bytes = xlsx_path.read_bytes()
+                st.download_button(
+                    "⬇️ Tải file đẹp mở trên Sheets (.xlsx)",
+                    data=xlsx_bytes,
+                    file_name=f"seeding_{selected_product['name'][:25]}.xlsx",
+                    mime="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+                    disabled=not approved,
+                    use_container_width=True,
+                )
 
             with st.expander("📖 Hướng dẫn cài nút 'Xuất thẳng sang Google Sheets' (chỉ làm 1 lần, mất 1 phút)"):
                 st.markdown(
